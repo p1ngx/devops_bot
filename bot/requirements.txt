@@ -1,4 +1,0 @@
-python-dotenv
-python-telegram-bot
-paramiko
-psycopg2-binary
