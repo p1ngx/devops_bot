@@ -173,3 +173,31 @@
         dest: /home/ansible/telegram_bot
         version: ansible
         update: yes
+
+    - name: Install pip packages
+      ansible.builtin.pip:
+        requirements: /home/ansible/telegram_bot/requirements.txt
+
+    - name: Create .env
+      ansible.builtin.copy:
+        content: "{{ hostvars['db']['ansible_host'] }}:5432:replication:repl_user:123\n"
+        dest: /home/ansible/telegram_bot/.env
+        owner: ansible
+        group: ansible
+        mode: '0600'
+
+    - name: Set bot directory ownership
+      become: yes
+      ansible.builtin.file:
+        path: /home/ansible/telegram_bot
+        owner: ansible
+        group: ansible
+        recurse: yes
+        state: directory
+
+    - name: Run bot
+      become: yes
+      become_user: ansible
+      ansible.builtin.command:
+        cmd: python3 my_bot.py
+        chdir: /home/ansible/telegram_bot
