@@ -1,3 +1,5 @@
+
+---
 - name: Install PostgreSQL
   hosts: databases
   become: yes
@@ -6,7 +8,7 @@
     - name: Update apt cache
       ansible.builtin.apt:
         update_cache: true
-    
+
     - name: Install packages
       ansible.builtin.apt:
         name: "{{ item }}"
@@ -14,25 +16,160 @@
       with_items:
         - postgresql-14
         - postgresql-common
+        - acl
+        - python3-psycopg2
 
 - name: Master server setup
   hosts: db
   become: yes
-  become_user: postgres
 
   tasks:
     - name: Add user for replication
+      become_user: postgres
       community.postgresql.postgresql_user:
         name: repl_user
         password: "123"
         role_attr_flags: REPLICATION
         state: present
 
+    - name: Generate locale
+      ansible.builtin.command:
+        cmd: "locale-gen ru_RU.UTF-8"
+
     - name: Copy postgresql.conf
       ansible.builtin.copy:
-        src: postgresql.conf
-        dest: /etc/postgresql/14/main/postgresql.conf
+        src: "{{ item.source }}"
+        dest: "{{ item.dest }}"
         group: postgres
         owner: postgres
         mode: '0644'
+      with_items:
+        - source: config-postgresql/postgresql.conf
+          dest: /etc/postgresql/14/main/postgresql.conf
+        - source: pg_hba.conf
+          dest: /etc/postgresql/14/main/pg_hba.conf
+      notify:
+        - Restart PostgreSQL
 
+    - name: Create database contacts
+      become_user: postgres
+      community.postgresql.postgresql_db:
+        name: contacts
+
+    - name: Create tables
+      become_user: postgres
+      community.postgresql.postgresql_query:
+        login_db: contacts
+        query:
+          - CREATE TABLE IF NOT EXISTS emails (
+            id SERIAL PRIMARY KEY,
+            email VARCHAR(100) NOT NULL UNIQUE
+            )
+          - CREATE TABLE IF NOT EXISTS phones (
+            id SERIAL PRIMARY KEY,
+            phone VARCHAR(20) NOT NULL UNIQUE
+            )
+          - INSERT INTO emails (email)
+            VALUES ('test@test.com'), ('password@mail.com')
+            ON CONFLICT (email) DO NOTHING
+          - INSERT INTO phones (phone)
+            VALUES ('+7(995) 555-55-55'), ('+7(999) 999-99-99')
+            ON CONFLICT (phone) DO NOTHING
+
+  handlers:
+    - name: Restart PostgreSQL
+      ansible.builtin.service:
+        name: postgresql
+        state: restarted
+
+
+- name: Slave server setup
+  hosts: db_repl
+  become: yes
+
+  tasks:
+    - name: Generate locale
+      ansible.builtin.command:
+        cmd: "locale-gen ru_RU.UTF-8"
+
+    - name: Copy config files
+      ansible.builtin.copy:
+        src: "{{ item.source }}"
+        dest: "{{ item.dest }}"
+        group: postgres
+        owner: postgres
+        mode: '0644'
+      with_items:
+        - source: config-postgresql/postgresql2.conf
+          dest: /etc/postgresql/14/main/postgresql.conf
+        - source: pg_hba.conf
+          dest: /etc/postgresql/14/main/pg_hba.conf
+
+    - name: Stop PostgreSQL
+      ansible.builtin.service:
+        name: postgresql
+        state: stopped
+
+    - name: Remove old PostgreSQL data directory
+      ansible.builtin.file:
+        path: /var/lib/postgresql/14/main
+        state: absent
+
+    - name: Make new data directory
+      ansible.builtin.file:
+        path: /var/lib/postgresql/14/main
+        owner: postgres
+        group: postgres
+        mode: '0700'
+        state: directory
+
+    - name: Create .pgpass
+      ansible.builtin.copy:
+        content: "{{ hostvars['db']['ansible_host'] }}:5432:replication:repl_user:123\n"
+        dest: /var/lib/postgresql/.pgpass
+        owner: postgres
+        group: postgres
+        mode: '0600'
+
+    - name: Copy base backup from primary
+      become_user: postgres
+      ansible.builtin.command:
+        argv:
+          - pg_basebackup
+          - -R
+          - -h
+          - "{{ hostvars['db']['ansible_host'] }}"
+          - -U
+          - repl_user
+          - -D
+          - /var/lib/postgresql/14/main
+          - -P
+
+    - name: Start PostgreSQL
+      ansible.builtin.service:
+        name: postgresql
+        state: started
+
+- name: Bot server setup
+  hosts: bot
+  become: yes
+
+  tasks:
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: yes
+
+    - name: Install packages
+      ansible.builtin.apt:
+        name: "{{ item }}"
+        state: present
+      with_items:
+        - git
+        - python3-pip
+
+    - name: Git clone bot from repo
+      ansible.builtin.git:
+        repo: "https://github.com/p1ngx/devops_bot.git"
+        dest: /home/ansible/telegram_bot
+        version: ansible
+        update: yes

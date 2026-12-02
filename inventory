@@ -1,6 +1,6 @@
 [databases]
-db ansible_host=192.168.133.110 ansible_user=postgres ansible_password=ansible
-db_repl ansible_host=192.168.133.111 ansible_user=postgres ansible_password=ansible
+db ansible_host=192.168.133.110 ansible_user=ansible ansible_password=ansible
+db_repl ansible_host=192.168.133.111 ansible_user=ansible ansible_password=ansible
 
 [bot]
-bot ansible_host=192.168.133.112 ansible_user=ansible ansible_password=ansible
+bot ansible_host=192.168.133.113 ansible_user=ansible ansible_password=ansible
