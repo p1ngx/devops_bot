@@ -28,8 +28,8 @@
       become_user: postgres
       community.postgresql.postgresql_user:
         name: postgres
-        password: "123"
-        role_attr_flags: LOGIN
+        password: "postgres"
+        state: present
 
     - name: Add user for replication
       become_user: postgres
@@ -196,7 +196,7 @@
           RM_PASSWORD=ansible
 
           DB_USER=postgres
-          DB_PASSWORD=123
+          DB_PASSWORD=postgres
           DB_HOST={{ hostvars['db']['ansible_host'] }}
           DB_PORT=5432
           DB_DATABASE=contacts
