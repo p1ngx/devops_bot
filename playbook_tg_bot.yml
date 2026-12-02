@@ -1,0 +1,38 @@
+- name: Install PostgreSQL
+  hosts: databases
+  become: yes
+
+  tasks:
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: true
+    
+    - name: Install packages
+      ansible.builtin.apt:
+        name: "{{ item }}"
+        state: present
+      with_items:
+        - postgresql-14
+        - postgresql-common
+
+- name: Master server setup
+  hosts: db
+  become: yes
+  become_user: postgres
+
+  tasks:
+    - name: Add user for replication
+      community.postgresql.postgresql_user:
+        name: repl_user
+        password: "123"
+        role_attr_flags: REPLICATION
+        state: present
+
+    - name: Copy postgresql.conf
+      ansible.builtin.copy:
+        src: postgresql.conf
+        dest: /etc/postgresql/14/main/postgresql.conf
+        group: postgres
+        owner: postgres
+        mode: '0644'
+

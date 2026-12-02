@@ -423,7 +423,7 @@ async def get_apt_list(update, context):
 
 async def get_repl_logs(update, context):
 
-    command = """docker exec pg_master /bin/sh -c "tail -n 50 /var/lib/postgresql/19/docker/log/postgresql.log | grep -E 'replication|START_REPLICATION|IDENTIFY_SYSTEM|BASE_BACKUP'" """
+    command = "grep -iE 'replication|streaming|wal|receiver|sender|ready to accept connections' /var/log/postgresql/*.log | tail -100"
 
     result, error, exit_code = ssh_command(command)
 
