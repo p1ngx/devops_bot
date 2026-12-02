@@ -24,6 +24,13 @@
   become: yes
 
   tasks:
+    - name: Set password for PostgreSQL user
+      become_user: postgres
+      community.postgresql.postgresql_user:
+        name: postgres
+        password: "123"
+        role_attr_flags: LOGIN
+
     - name: Add user for replication
       become_user: postgres
       community.postgresql.postgresql_user:
@@ -180,7 +187,24 @@
 
     - name: Create .env
       ansible.builtin.copy:
-        content: "{{ hostvars['db']['ansible_host'] }}:5432:replication:repl_user:123\n"
+        content: |
+          TOKEN='9208838991:AAGQhrWbRL9p5CSsaM5HUSi9ZOmutFX7lYA'
+
+          RM_HOST={{ hostvars['db']['ansible_host'] }}
+          RM_PORT=22
+          RM_USER=ansible
+          RM_PASSWORD=ansible
+
+          DB_USER=postgres
+          DB_PASSWORD=123
+          DB_HOST={{ hostvars['db']['ansible_host'] }}
+          DB_PORT=5432
+          DB_DATABASE=contacts
+
+          DB_REPL_USER=repl_user
+          DB_REPL_PASSWORD=123
+          DB_REPL_HOST={{ hostvars['db_repl']['ansible_host'] }}
+          DB_REPL_PORT=5432
         dest: /home/ansible/telegram_bot/.env
         owner: ansible
         group: ansible
